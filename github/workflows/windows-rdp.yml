@@ -1,0 +1,32 @@
+name: Start Windows RDP Server with Cloudflared Tunnel
+
+on:
+  workflow_dispatch:
+
+jobs:
+  start-rdp:
+    runs-on: windows-latest
+
+    steps:
+    - name: Install Cloudflared
+      run: |
+        Invoke-WebRequest -Uri https://bin.equinox.io/c/VdrWdbjqyF/cloudflared-stable-windows-amd64.msi -OutFile cloudflared.msi
+        Start-Process msiexec.exe -Wait -ArgumentList '/i cloudflared.msi /quiet'
+
+    - name: Start RDP service
+      run: |
+        Set-Service -Name TermService -StartupType Automatic
+        Start-Service -Name TermService
+
+    - name: Setup user for RDP
+      run: |
+        net user rdpuser Password123! /add
+        net localgroup "Remote Desktop Users" rdpuser /add
+
+    - name: Start Cloudflared tunnel
+      shell: pwsh
+      run: |
+        Start-Process -NoNewWindow -FilePath "C:\Program Files\Cloudflared\cloudflared.exe" -ArgumentList "tunnel --url rdp://localhost:3389"
+
+    - name: Wait for 6 hours
+      run: timeout /t 21600
